@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <title>คำสั่งซื้อของฉัน</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+  <style>body{font-family:"Prompt",sans-serif;}</style>
+</head>
+<body class="bg-gray-100 min-h-screen p-6">
+
+<header class="bg-red-700 text-white px-6 py-4 flex justify-between items-center shadow">
+  <h1 class="text-xl font-bold">คำสั่งซื้อของฉัน</h1>
+  <div class="space-x-2">
+    <a href="menu.html" class="bg-white text-red-700 px-4 py-2 rounded-full text-sm">เมนู</a>
+    <a href="cart.html" class="bg-white text-red-700 px-4 py-2 rounded-full text-sm">ตะกร้า</a>
+    <button id="logoutBtn" class="bg-white text-red-700 px-4 py-1 rounded-full">ออกจากระบบ</button>
+  </div>
+</header>
+
+<main class="max-w-4xl mx-auto mt-6">
+  <div id="ordersList" class="space-y-4"></div>
+</main>
+
+<script type="module">
+import { auth, getOrdersForUser, getAllOrders, updateOrderStatus, deleteOrderById, adminEmail } from "./firebase.js";
+import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { logoutUser } from "./firebase.js";
+
+const ordersList = document.getElementById("ordersList");
+const logoutBtn = document.getElementById("logoutBtn");
+
+logoutBtn.onclick = async () => {
+  if (!confirm("ต้องการออกจากระบบหรือไม่?")) return;
+  try {
+    await logoutUser();
+    window.location.href = "index.html";
+  } catch (err) {
+    alert("Logout failed: " + err.message);
+  }
+};
+
+async function loadUserOrders(user) {
+  ordersList.innerHTML = "<p class='text-gray-500'>กำลังโหลด...</p>";
+  try {
+    const orders = await getOrdersForUser(user.uid);
+    if (!orders.length) {
+      ordersList.innerHTML = "<p class='text-gray-500'>ยังไม่มีคำสั่งซื้อ</p>";
+      return;
+    }
+    ordersList.innerHTML = "";
+    orders.forEach(o => {
+      const div = document.createElement("div");
+      div.className = "bg-white p-4 rounded shadow";
+      const dateStr = o.createdAt && o.createdAt.toDate ? o.createdAt.toDate().toLocaleString() : "";
+      div.innerHTML = `
+        <p><b>Order:</b> ${o.id}</p>
+        <p><b>ผู้สั่ง:</b> ${o.userName || o.userEmail}</p>
+        <p><b>วันที่:</b> ${dateStr}</p>
+        <p><b>สถานะ:</b> ${o.status}</p>
+        <p><b>ยอดรวม:</b> ${o.total || 0} บาท</p>
+        <details class="mt-2">
+          <summary class="cursor-pointer text-sm text-gray-600">รายละเอียดสินค้า</summary>
+          <ul class="mt-2 list-disc ml-5 text-sm">${(o.items || []).map(i => `<li>${i.name} x ${i.qty} ${i.note ? `(${i.note})` : ""} — ${i.price * i.qty} บาท</li>`).join("")}</ul>
+        </details>
+        <div class="mt-3 flex gap-2">
+          ${o.status !== 'ยกเลิกคำสั่งซื้อแล้ว' ? `<button data-id="${o.id}" class="cancelBtn px-3 py-1 rounded bg-red-600 text-white">ยกเลิกคำสั่งซื้อ</button>` : ''}
+          <a href="checkout.html" class="px-3 py-1 rounded bg-gray-200">ไปหน้าชำระเงิน</a>
+        </div>
+      `;
+      ordersList.appendChild(div);
+    });
+
+    // attach cancel handlers
+    document.querySelectorAll(".cancelBtn").forEach(btn => {
+      btn.onclick = async (e) => {
+        const id = e.target.dataset.id;
+        if (!confirm("ต้องการยกเลิกคำสั่งซื้อนี้หรือไม่?")) return;
+        try {
+          await updateOrderStatus(id, "ยกเลิกคำสั่งซื้อแล้ว");
+          alert("ยกเลิกคำสั่งซื้อเรียบร้อย");
+          loadUserOrders(auth.currentUser);
+        } catch (err) {
+          alert("ไม่สามารถยกเลิกได้: " + err.message);
+        }
+      };
+    });
+  } catch (err) {
+    ordersList.innerHTML = "<p class='text-red-500'>โหลดคำสั่งซื้อผิดพลาด</p>";
+    console.error(err);
+  }
+}
+
+onAuthStateChanged(auth, async (user) => {
+  if (!user) {
+    alert("กรุณาเข้าสู่ระบบก่อน");
+    window.location.href = "index.html";
+    return;
+  }
+  // If admin, show all orders (but admin has separate admin page)
+  await loadUserOrders(user);
+});
+</script>
+</body>
+</html>

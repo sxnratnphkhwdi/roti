@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <title>เลิศรสโรตี | สมัครสมาชิก</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+  <style>body{font-family:"Prompt",sans-serif;}</style>
+</head>
+<body class="bg-orange-50 min-h-screen flex flex-col justify-center items-center">
+
+<div class="bg-white w-full max-w-md rounded-xl shadow-lg p-8">
+  <h2 class="text-2xl font-bold text-center mb-6">สมัครสมาชิก / เข้าสู่ระบบ</h2>
+
+  <input id="email" type="email" placeholder="อีเมล"
+    class="w-full border rounded-lg p-3 mb-4 focus:ring-2 focus:ring-red-500">
+
+  <input id="password" type="password" placeholder="รหัสผ่าน"
+    class="w-full border rounded-lg p-3 mb-6 focus:ring-2 focus:ring-red-500">
+
+  <button id="registerBtn"
+    class="w-full bg-red-600 hover:bg-red-700 text-white py-3 rounded-lg font-semibold mb-3">
+    สมัครสมาชิก
+  </button>
+
+  <button id="loginBtn"
+    class="w-full border border-gray-300 py-3 rounded-lg font-semibold hover:bg-gray-50">
+    เข้าสู่ระบบ
+  </button>
+</div>
+
+<script type="module">
+import { loginUser, registerUser, auth, adminEmail } from "./firebase.js";
+import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+const emailEl = document.getElementById("email");
+const passwordEl = document.getElementById("password");
+const registerBtn = document.getElementById("registerBtn");
+const loginBtn = document.getElementById("loginBtn");
+
+function goAfterAuth(email) {
+  // ถ้าอีเมลเป็นแอดมิน ให้ไปหน้าแอดมิน มิฉะนั้นไปหน้าเมนู
+  if (email && email.toLowerCase() === (adminEmail || "").toLowerCase()) {
+    window.location.href = "admin.html";
+  } else {
+    window.location.href = "menu.html";
+  }
+}
+
+registerBtn.onclick = async () => {
+  const email = emailEl.value.trim();
+  const pw = passwordEl.value;
+  if (!email || !pw) return alert("กรุณากรอกอีเมลและรหัสผ่าน");
+  try {
+    const userCredential = await registerUser(email, pw);
+    alert("สมัครสมาชิกสำเร็จ! กำลังไปยังหน้าที่เหมาะสม...");
+    goAfterAuth(userCredential.user.email);
+  } catch (err) {
+    alert("Register Error: " + err.message);
+  }
+};
+
+loginBtn.onclick = async () => {
+  const email = emailEl.value.trim();
+  const pw = passwordEl.value;
+  if (!email || !pw) return alert("กรุณากรอกอีเมลและรหัสผ่าน");
+  try {
+    const userCredential = await loginUser(email, pw);
+    alert("ล็อกอินสำเร็จ!");
+    goAfterAuth(userCredential.user.email);
+  } catch (err) {
+    alert("Login Error: " + err.message);
+  }
+};
+
+// ถ้าผู้ใช้ล็อกอินค้างไว้ สามารถเลือกไปหน้าเหมาะสมได้ทันที (ไม่บังคับ)
+onAuthStateChanged(auth, user => {
+  if (user) {
+    // ถ้าผู้ใช้เข้ามาที่หน้านี้ และอยากให้เปลี่ยนหน้าอัตโนมัติให้เปิดบรรทัดด้านล่าง
+    // goAfterAuth(user.email);
+  }
+});
+</script>
+</body>
+</html>
